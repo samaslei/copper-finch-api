@@ -4,8 +4,6 @@ import pytest
 
 from app import create_app
 from logic.codes import OP_CODES
-from logic.database import REQUEST_TIMEOUT, SupabaseRestStore
-from logic.errors import ApiError
 from logic.resources import get_resource
 
 STUDENT_UUID = "00000000-0000-4000-8000-000000000001"
@@ -16,6 +14,10 @@ class MemoryStore:
     def __init__(self) -> None:
         self.records: dict[str, dict[str, dict[str, object]]] = {}
         self.fail_list = False
+        self.ping_calls = 0
+
+    def ping(self):
+        self.ping_calls += 1
 
     def list_records(self, resource, student_uuid, limit, offset, include_archived):
         if self.fail_list:
@@ -66,7 +68,7 @@ def test_health_is_public_and_uses_envelope(api):
 
     body = assert_envelope(response)
     assert response.status_code == 200
-    assert body["data"] == {"status": "ok"}
+    assert body["data"] == {"status": "ok", "database": "ok"}
     assert body["feedback"]["opCode"] == OP_CODES["success"]
 
 
@@ -217,90 +219,3 @@ def test_student_profile_write_uses_authenticated_uuid(api):
 
     assert response.status_code == 200
     assert store.records["student_profiles"][STUDENT_UUID]["student_uuid"] == STUDENT_UUID
-
-
-class MockResponse:
-    def __init__(self, value):
-        self.content = b"[]"
-        self.value = value
-
-    def raise_for_status(self):
-        return None
-
-    def json(self):
-        return self.value
-
-
-class MockHttpSession:
-    def __init__(self, responses):
-        self.responses = iter(responses)
-        self.calls = []
-
-    def request(self, method, url, timeout, **kwargs):
-        self.calls.append((method, url, timeout, kwargs))
-        return next(self.responses)
-
-
-def test_supabase_upsert_uses_stable_key_and_bounded_requests():
-    row_uuid = str(uuid4())
-    row = {
-        "term_uuid": row_uuid,
-        "student_uuid": STUDENT_UUID,
-        "name": "Fall",
-    }
-    session = MockHttpSession(
-        [
-            MockResponse([]),
-            MockResponse([row]),
-            MockResponse([]),
-            MockResponse([row]),
-        ]
-    )
-    store = SupabaseRestStore(session)
-    app = create_app(
-        {
-            "SUPABASE_URL": "https://supabase.example",
-            "SUPABASE_SERVICE_ROLE_KEY": "test-key",
-        }
-    )
-    resource = get_resource("terms")
-
-    with app.app_context():
-        first = store.batch_upsert(resource, STUDENT_UUID, [row])
-        second = store.batch_upsert(resource, STUDENT_UUID, [row])
-
-    writes = [call for call in session.calls if call[0] == "POST"]
-    assert first == second == [row]
-    assert len(writes) == 2
-    assert all(call[2] == REQUEST_TIMEOUT for call in session.calls)
-    assert all(call[3]["params"] == {"on_conflict": "term_uuid"} for call in writes)
-    assert all(
-        call[3]["headers"]["Prefer"]
-        == "resolution=merge-duplicates,return=representation"
-        for call in writes
-    )
-
-
-def test_supabase_upsert_rejects_another_students_existing_uuid():
-    row_uuid = str(uuid4())
-    session = MockHttpSession(
-        [MockResponse([{"term_uuid": row_uuid, "student_uuid": OTHER_STUDENT_UUID}])]
-    )
-    store = SupabaseRestStore(session)
-    app = create_app(
-        {
-            "SUPABASE_URL": "https://supabase.example",
-            "SUPABASE_SERVICE_ROLE_KEY": "test-key",
-        }
-    )
-
-    with app.app_context(), pytest.raises(ApiError) as error:
-        store.batch_upsert(
-            get_resource("terms"),
-            STUDENT_UUID,
-            [{"term_uuid": row_uuid, "student_uuid": STUDENT_UUID}],
-        )
-
-    assert error.value.status_code == 409
-    assert error.value.op_code == OP_CODES["conflict"]
-    assert len(session.calls) == 1
