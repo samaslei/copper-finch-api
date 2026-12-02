@@ -12,6 +12,7 @@ from logic.codes import OP_CODES
 from logic.database import SupabaseStore
 from logic.envelope import failure, success
 from logic.errors import ApiError
+from logic.proxy_guard import register_proxy_guard
 from logic.resources import get_resource
 from logic.settings import parse_allowed_origins, parse_stub_tokens
 
@@ -39,6 +40,8 @@ def create_app(
         app.config["AUTH_STUB_TOKENS"] = parse_stub_tokens(
             app.config["AUTH_STUB_TOKENS"]
         )
+
+    register_proxy_guard(app)
 
     app.extensions["copper_finch_store"] = (
         store if store is not None else SupabaseStore()
