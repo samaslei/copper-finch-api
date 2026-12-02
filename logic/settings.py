@@ -40,3 +40,15 @@ def parse_stub_tokens(value: str) -> dict[str, str]:
         except ValueError as exc:
             raise ValueError("AUTH_STUB_TOKENS values must be student UUIDs.") from exc
     return parsed
+
+
+def parse_admin_uuids(value: str) -> frozenset[str]:
+    """Comma-separated student UUIDs allowed to use admin-only routes."""
+    admins = set()
+    for item in value.split(","):
+        if item.strip():
+            try:
+                admins.add(str(UUID(item.strip())))
+            except ValueError as exc:
+                raise ValueError("AUTH_ADMIN_UUIDS must contain UUIDs.") from exc
+    return frozenset(admins)
