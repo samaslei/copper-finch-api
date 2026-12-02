@@ -57,10 +57,40 @@ def test_right_web_key_passes_and_api_key_is_returned():
     assert response.headers[API_KEY_HEADER] == API_KEY
 
 
-def test_api_key_is_on_every_response_including_errors():
+def test_api_key_is_never_sent_to_direct_callers():
     client = make_client()
-    assert client.get("/api/session").headers[API_KEY_HEADER] == API_KEY
-    assert client.get("/api/health").headers[API_KEY_HEADER] == API_KEY
+    refused = client.get("/api/session", headers=AUTH)
+    wrong = client.get("/api/session", headers={**AUTH, WEB_KEY_HEADER: "c" * 64})
+    open_health = client.get("/api/health")
+
+    assert refused.status_code == wrong.status_code == 403
+    assert API_KEY_HEADER not in refused.headers
+    assert API_KEY_HEADER not in wrong.headers
+    assert open_health.status_code == 200
+    assert API_KEY_HEADER not in open_health.headers
+
+
+def test_api_key_is_sent_on_every_proxied_response_including_errors():
+    client = make_client()
+    proxied = {WEB_KEY_HEADER: WEB_KEY}
+    for response in (
+        client.get("/api/session", headers={**AUTH, **proxied}),  # 200
+        client.get("/api/session", headers=proxied),               # 401 from the app
+        client.get("/api/no_such_table", headers={**AUTH, **proxied}),  # 404
+        client.get("/api/health", headers=proxied),
+    ):
+        assert response.headers[API_KEY_HEADER] == API_KEY
+
+
+def test_api_key_is_sent_in_local_mode_without_a_web_key():
+    response = make_client(web_key="").get("/api/session", headers=AUTH)
+    assert response.headers[API_KEY_HEADER] == API_KEY
+
+
+def test_api_key_is_not_sent_on_vercel_when_web_key_is_unset():
+    response = make_client(web_key="", on_vercel=True).get("/api/session", headers=AUTH)
+    assert response.status_code == 403
+    assert API_KEY_HEADER not in response.headers
 
 
 def test_health_stays_open_without_key():

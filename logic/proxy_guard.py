@@ -1,15 +1,16 @@
 """Shared-key handshake between the web front-end proxy and this API.
 
 The web proxy sends X-Copper-Finch-Web-Proxy-Key on every request; this API refuses
-web-only routes without it and stamps X-Copper-Finch-Api-Proxy-Key on every response
-so the proxy can confirm it is talking to the real back-end.
+web-only routes without it. It stamps X-Copper-Finch-Api-Proxy-Key only on responses
+to requests that carried the web key, so only the proxy learns it and can confirm it
+is talking to the real back-end.
 """
 
 import hmac
 import os
 from typing import Any
 
-from flask import Flask, current_app, request
+from flask import Flask, current_app, g, request
 
 from logic.codes import OP_CODES
 from logic.envelope import failure
@@ -31,24 +32,34 @@ def register_proxy_guard(app: Flask) -> None:
 
     @app.before_request
     def require_web_proxy_key() -> Any:
+        g.from_web_proxy = _from_web_proxy()
         if request.method == "OPTIONS" or request.path in OPEN_PATHS:
             return None
-        expected = current_app.config["COPPER_FINCH_WEB_PROXY_KEY"]
-        if not expected:
-            if current_app.config["ON_VERCEL"]:
-                return _refused()
-            return None  # Local development without a key stays open.
-        supplied = request.headers.get(WEB_KEY_HEADER, "")
-        if not hmac.compare_digest(supplied.encode(), expected.encode()):
-            return _refused()
-        return None
+        if g.from_web_proxy:
+            return None
+        return _refused()
 
     @app.after_request
     def add_api_proxy_key(response: Any) -> Any:
+        # Only the web proxy may learn the API key. Sending it to direct callers (or on
+        # refusals) would let anyone copy it and impersonate this back-end to the proxy.
         api_key = current_app.config["COPPER_FINCH_API_PROXY_KEY"]
-        if api_key:
+        verified = g.get("from_web_proxy")
+        if verified is None:
+            verified = _from_web_proxy()
+        if api_key and verified:
             response.headers[API_KEY_HEADER] = api_key
         return response
+
+
+def _from_web_proxy() -> bool:
+    """True when the request carries the right web key (or no key is configured locally)."""
+    expected = current_app.config["COPPER_FINCH_WEB_PROXY_KEY"]
+    if not expected:
+        # Unset key: closed on Vercel, open for local development.
+        return not current_app.config["ON_VERCEL"]
+    supplied = request.headers.get(WEB_KEY_HEADER, "")
+    return hmac.compare_digest(supplied.encode(), expected.encode())
 
 
 def _refused() -> Any:
