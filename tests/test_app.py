@@ -48,6 +48,9 @@ def api():
             "TESTING": True,
             "CORS_ALLOWED_ORIGINS": frozenset({"https://client.example"}),
             "AUTH_STUB_TOKENS": {"test-token": STUDENT_UUID},
+            "COPPER_FINCH_WEB_PROXY_KEY": "",
+            "COPPER_FINCH_API_PROXY_KEY": "",
+            "ON_VERCEL": False,
         },
         store=store,
     )

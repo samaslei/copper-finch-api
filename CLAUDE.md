@@ -20,6 +20,8 @@ The local server listens on `http://127.0.0.1:5000`. Vercel deploys `app.py` thr
 | `SUPABASE_URL` | Supabase project URL. |
 | `SUPABASE_KEY` | Server-only Supabase secret (`sb_secret_...`) or legacy `service_role` key. Publishable and anon keys are refused. Never expose it to clients or commit it. |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact HTTP(S) origins; wildcard origins are rejected. |
+| `COPPER_FINCH_WEB_PROXY_KEY` | Shared with the web app. Every route except `/api/health` requires it in `X-Copper-Finch-Web-Proxy-Key` (compared with `hmac.compare_digest`); otherwise a `403 FORBIDDEN` envelope. If unset, the guard is closed on Vercel (`VERCEL_ENV` set) and open locally. |
+| `COPPER_FINCH_API_PROXY_KEY` | Shared with the web app. Sent on every response in `X-Copper-Finch-Api-Proxy-Key` so the web proxy can verify the back-end. |
 | `AUTH_STUB_TOKENS` | JSON object mapping temporary bearer-token strings to student UUIDs, e.g. `{"local-token":"00000000-0000-4000-8000-000000000001"}`. Use secrets in deployment settings, not source control. |
 
 Locally, variables load from `.env` (see `.env.example`) through python-dotenv. Every database
