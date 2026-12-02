@@ -17,13 +17,17 @@ The local server listens on `http://127.0.0.1:5000`. Vercel deploys `app.py` thr
 
 | Variable | Purpose |
 | --- | --- |
-| `SUPABASE_URL` | Supabase project URL used by the server-side REST client. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service role key. Never expose it to clients or commit it. |
+| `SUPABASE_URL` | Supabase project URL. |
+| `SUPABASE_KEY` | Server-only Supabase secret (`sb_secret_...`) or legacy `service_role` key. Publishable and anon keys are refused. Never expose it to clients or commit it. |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact HTTP(S) origins; wildcard origins are rejected. |
 | `AUTH_STUB_TOKENS` | JSON object mapping temporary bearer-token strings to student UUIDs, e.g. `{"local-token":"00000000-0000-4000-8000-000000000001"}`. Use secrets in deployment settings, not source control. |
 
-Health checks work locally without Supabase credentials. Supabase-backed routes return a
-service-unavailable envelope until the Supabase variables are configured. The token map is a
+Locally, variables load from `.env` (see `.env.example`) through python-dotenv. Every database
+call goes through `supabase_client.py`: `get_supabase(require_server_key=True)` returns one cached
+client per URL and key, and `run_read` / `run_write` send queries over HTTP/1.1 behind a shared
+gate of 6 concurrent requests. A dropped read is retried once; a write is never retried.
+`GET /api/health` runs one light query and returns a service-unavailable envelope when the
+Supabase variables are missing or the database cannot be reached. The token map is a
 development stub, not production authentication; replace it when sign-in is specified.
 
 ## API and implementation rules

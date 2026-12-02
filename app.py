@@ -9,7 +9,7 @@ from werkzeug.exceptions import HTTPException
 
 from logic.auth import authenticate_bearer_token
 from logic.codes import OP_CODES
-from logic.database import StoreError, SupabaseRestStore
+from logic.database import SupabaseStore
 from logic.envelope import failure, success
 from logic.errors import ApiError
 from logic.resources import get_resource
@@ -41,7 +41,7 @@ def create_app(
         )
 
     app.extensions["copper_finch_store"] = (
-        store if store is not None else SupabaseRestStore()
+        store if store is not None else SupabaseStore()
     )
 
     def authenticated(view: Callable[..., Any]) -> Callable[..., Any]:
@@ -84,8 +84,8 @@ def create_app(
 
     @app.errorhandler(ApiError)
     def handle_api_error(error: ApiError) -> Any:
-        if isinstance(error, StoreError):
-            current_app.logger.exception("Database request failed")
+        if error.status_code >= 500:
+            current_app.logger.error("Data service error: %s", error.args[0])
         return failure(error.op_code, error.public_message, error.status_code)
 
     @app.errorhandler(HTTPException)
@@ -112,7 +112,8 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> Any:
-        return success({"status": "ok"}, "Service is healthy.")
+        current_app.extensions["copper_finch_store"].ping()
+        return success({"status": "ok", "database": "ok"}, "Service is healthy.")
 
     @app.get("/api/session")
     @authenticated
