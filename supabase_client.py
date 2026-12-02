@@ -137,6 +137,18 @@ def _build_http_client() -> httpx.Client:
     )
 
 
+class DataRuleError(ApiError):
+    """Raised when Postgres rejects a row (check, unique, or bad-value error)."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(
+            OP_CODES["validation_error"],
+            "A record breaks a data rule and was not saved.",
+            422,
+        )
+        self.args = (detail,)
+
+
 def _execute(query: Any) -> Any:
     from postgrest.exceptions import APIError as PostgrestError
 
@@ -144,7 +156,14 @@ def _execute(query: Any) -> Any:
         return query.execute()
     except DROPPED_CONNECTION_ERRORS:
         raise
-    except (PostgrestError, httpx.HTTPError) as exc:
+    except PostgrestError as exc:
+        # SQLSTATE class 22 (data exception) and 23 (integrity constraint) are the
+        # caller's fault; everything else means the data service failed.
+        code = str(getattr(exc, "code", "") or "")
+        if code[:2] in {"22", "23"}:
+            raise DataRuleError(str(exc)) from exc
+        raise SupabaseUnavailableError(str(exc)) from exc
+    except httpx.HTTPError as exc:
         raise SupabaseUnavailableError(str(exc)) from exc
 
 

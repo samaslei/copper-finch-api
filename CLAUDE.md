@@ -22,6 +22,7 @@ The local server listens on `http://127.0.0.1:5000`. Vercel deploys `app.py` thr
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact HTTP(S) origins; wildcard origins are rejected. |
 | `COPPER_FINCH_WEB_PROXY_KEY` | Shared with the web app. Every route except `/api/health` requires it in `X-Copper-Finch-Web-Proxy-Key` (compared with `hmac.compare_digest`); otherwise a `403 FORBIDDEN` envelope. If unset, the guard is closed on Vercel (`VERCEL_ENV` set) and open locally. |
 | `COPPER_FINCH_API_PROXY_KEY` | Shared with the web app. Sent on every response in `X-Copper-Finch-Api-Proxy-Key` so the web proxy can verify the back-end. |
+| `AUTH_ADMIN_UUIDS` | Comma-separated student UUIDs allowed to use admin-only routes (`/api/admin/sync/<table>`). |
 | `AUTH_STUB_TOKENS` | JSON object mapping temporary bearer-token strings to student UUIDs, e.g. `{"local-token":"00000000-0000-4000-8000-000000000001"}`. Use secrets in deployment settings, not source control. |
 
 Locally, variables load from `.env` (see `.env.example`) through python-dotenv. Every database
@@ -34,20 +35,24 @@ development stub, not production authentication; replace it when sign-in is spec
 
 ## API and implementation rules
 
+The full route reference lives in `copper-finch-specs/Design/api/api-reference.md`; update it in
+the same change as any route, payload, op code, or access rule.
+
 - Every response uses `{data, feedback: {opCode, message}}`; operation codes live in
   `logic/codes.py`. Messages are client-safe and never include exception details.
-- Routes stay in `app.py`; shared authentication, database, envelope, resource, and settings
-  logic stays in small `logic/` modules.
-- `GET /api/health` is public. `GET /api/session` and student resources require a configured
-  bearer token. Grading setup reads are public and read-only.
-- `GET /api/<resource>?limit=50&offset=0` returns `data.items` and `data.page`; batch writes use
-  `POST /api/<resource>/batch` with `{"items":[...]}` and return the saved items and count.
-- List routes accept `limit` (1-100) and `offset` (0-10,000), return a page envelope, and omit
-  archived rows unless `includeArchived=true`. Requests to Supabase use bounded timeouts.
-- Batch writes accept 1–100 rows. Each row uses its schema UUID as its stable identity; upserts
-  on that key make identical retries idempotent. Deletes are soft deletes via `archived_at`.
-- Student ownership and creator attribution are assigned from the authenticated stub session,
-  never trusted from the request body. Surrogate IDs and attribution fields are not client-writable.
-- Keep each API operation bounded to one page or one batch, with no unbounded work or retry loop,
-  to stay within Vercel Hobby's 10-second function limit.
-- Add and run pytest coverage with the database mocked. Do not return or log credentials.
+- `logic/registry.py` is the single table registry: returned columns, client-writable columns,
+  parent tables, and read/write access per table. Generated routes (`features/records.py`,
+  `features/sync.py`) read it, so adding a table there exposes it everywhere with the same rules.
+- One module per feature in `features/` (records, sync, grades, targets, terms, work_items,
+  feedback), each a Flask blueprint registered in `features/__init__.py`. `app.py` keeps only
+  configuration, CORS, error handlers, `/api/health`, and `/api/session`.
+- Access is checked on the server for every request (`logic/access.py`); owner, `created_by`,
+  and the surrogate `id` are never accepted from a client, and `id` is never returned.
+- Sync (`logic/sync.py`): scoped pull with a `since`/`after` keyset cursor (archived rows
+  included), push of 1–100 rows with last-write-wins on `updated_at` (a delete wins a tie, an
+  older write returns the stored row), orphans skipped and reported, repeats idempotent.
+- Grade math (`logic/grading.py`) uses `Decimal` and rounds half-up to two decimals.
+- Keep each request bounded (one page, one batch, at most `MAX_CALCULATION_ROWS` rows read for a
+  calculation) to stay within Vercel Hobby's 10-second function limit.
+- Add and run pytest coverage with the database mocked (`tests/conftest.py` has an in-memory
+  store). Do not return or log credentials.
