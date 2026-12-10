@@ -16,6 +16,7 @@ from logic.errors import ApiError
 class Account:
     student_uuid: str
     is_admin: bool
+    stub: bool = False
 
 
 def bearer_token() -> str | None:
@@ -64,19 +65,20 @@ def supabase_user(token: str | None) -> str | None:
 
 def current_account(required: bool = True) -> Account | None:
     token = bearer_token()
-    student_uuid = None
+    student_uuid, stub = None, False
     if token:
         for configured, uuid in current_app.config["AUTH_STUB_TOKENS"].items():
             if hmac.compare_digest(token.encode(), configured.encode()):
                 student_uuid = uuid
                 break
+        stub = student_uuid is not None
         if student_uuid is None:
             student_uuid = supabase_user(token)
     if student_uuid is None:
         if required:
             raise ApiError(OP_CODES["unauthorized"], "A valid bearer token is required.", 401)
         return None
-    return Account(student_uuid, student_uuid in current_app.config["AUTH_ADMIN_UUIDS"])
+    return Account(student_uuid, student_uuid in current_app.config["AUTH_ADMIN_UUIDS"], stub)
 
 
 def require_admin() -> Account:
