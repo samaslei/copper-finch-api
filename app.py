@@ -95,7 +95,7 @@ def create_app(
                 "authenticated": True,
                 "studentUuid": account.student_uuid,
                 "isAdmin": account.is_admin,
-                "stub": True,
+                "stub": account.stub,
             },
             "Session is valid.",
         )

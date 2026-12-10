@@ -46,7 +46,8 @@ def session(client, value):
 def test_valid_token_passes_without_web_key_and_names_the_student(client):
     response = session(client, token())
     assert response.status_code == 200
-    assert STUDENT in response.get_data(as_text=True)
+    data = response.get_json()["data"]
+    assert data["studentUuid"] == STUDENT and data["stub"] is False
     assert API_KEY_HEADER not in response.headers  # the API key stays web-only
 
 
