@@ -3,7 +3,7 @@
 from typing import Any, Iterable
 
 from logic.registry import TableSpec
-from supabase_client import get_supabase, run_read, run_write
+from supabase_client import delete_auth_user, get_supabase, run_read, run_write
 
 # Upper bound for reads that feed a calculation (e.g. cumulative GWA), so a
 # request stays bounded within the 10-second function limit.
@@ -18,6 +18,9 @@ def _quote(value: str) -> str:
 class SupabaseStore:
     def _table(self, spec: TableSpec) -> Any:
         return get_supabase(require_server_key=True).table(spec.name)
+
+    def delete_user(self, student_uuid: str) -> bool:
+        return delete_auth_user(student_uuid)
 
     def ping(self) -> None:
         client = get_supabase(require_server_key=True)

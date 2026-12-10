@@ -114,6 +114,27 @@ def run_write(query: Any) -> Any:
             raise SupabaseUnavailableError(str(exc)) from exc
 
 
+def delete_auth_user(student_uuid: str) -> bool:
+    """Hard-delete a Supabase Auth user; False when there is no such user.
+
+    The schema's on_auth_user_deleted trigger and the student_profiles cascade remove the
+    student's rows in the same transaction. Never retried: a timeout may still have deleted.
+    """
+    from supabase_auth.errors import AuthApiError
+
+    client = get_supabase(require_server_key=True)
+    with _gated():
+        try:
+            client.auth.admin.delete_user(student_uuid)
+        except AuthApiError as exc:
+            if exc.status == 404:
+                return False
+            raise SupabaseUnavailableError(str(exc)) from exc
+        except httpx.HTTPError as exc:
+            raise SupabaseUnavailableError(str(exc)) from exc
+    return True
+
+
 def reset_clients() -> None:
     """Close and forget cached clients (used by tests)."""
     with _clients_lock:
