@@ -1,0 +1,138 @@
+[
+  {
+    "id": "gwa_unit_weighted",
+    "description": "(2.20*3 + 2.13*4 + 1.45*3) / 10 = 1.947 -> 1.95",
+    "subjects": [
+      {
+        "id": "a",
+        "units": "3.00",
+        "final_grade": "2.20",
+        "is_dropped": false,
+        "is_inc_pending": false
+      },
+      {
+        "id": "b",
+        "units": "4.00",
+        "final_grade": "2.13",
+        "is_dropped": false,
+        "is_inc_pending": false
+      },
+      {
+        "id": "c",
+        "units": "3.00",
+        "final_grade": "1.45",
+        "is_dropped": false,
+        "is_inc_pending": false
+      }
+    ],
+    "expected_total_units": "10.00",
+    "expected_graded_units": "10.00",
+    "expected_gwa": "1.95"
+  },
+  {
+    "id": "gwa_resolved_inc",
+    "description": "Third subject resolved from INC to 2.15: (2.20*3 + 2.13*4 + 2.15*3) / 10 = 2.157 -> 2.16",
+    "subjects": [
+      {
+        "id": "a",
+        "units": "3.00",
+        "final_grade": "2.20",
+        "is_dropped": false,
+        "is_inc_pending": false
+      },
+      {
+        "id": "b",
+        "units": "4.00",
+        "final_grade": "2.13",
+        "is_dropped": false,
+        "is_inc_pending": false
+      },
+      {
+        "id": "c",
+        "units": "3.00",
+        "final_grade": "2.15",
+        "is_dropped": false,
+        "is_inc_pending": false
+      }
+    ],
+    "expected_total_units": "10.00",
+    "expected_graded_units": "10.00",
+    "expected_gwa": "2.16"
+  },
+  {
+    "id": "gwa_round_half_up",
+    "description": "(1.25 + 1.00) / 2 = 1.125 -> 1.13 (banker's rounding would give 1.12)",
+    "subjects": [
+      {
+        "id": "a",
+        "units": "1.00",
+        "final_grade": "1.25",
+        "is_dropped": false,
+        "is_inc_pending": false
+      },
+      {
+        "id": "b",
+        "units": "1.00",
+        "final_grade": "1.00",
+        "is_dropped": false,
+        "is_inc_pending": false
+      }
+    ],
+    "expected_total_units": "2.00",
+    "expected_graded_units": "2.00",
+    "expected_gwa": "1.13"
+  },
+  {
+    "id": "gwa_pending_inc_and_drp_excluded",
+    "description": "Pending INC and DRP subjects are excluded from GWA",
+    "subjects": [
+      {
+        "id": "graded",
+        "units": "3.00",
+        "final_grade": "2.00",
+        "is_dropped": false,
+        "is_inc_pending": false
+      },
+      {
+        "id": "inc",
+        "units": "3.00",
+        "final_grade": null,
+        "is_dropped": false,
+        "is_inc_pending": true
+      },
+      {
+        "id": "drp",
+        "units": "3.00",
+        "final_grade": null,
+        "is_dropped": true,
+        "is_inc_pending": false
+      }
+    ],
+    "expected_total_units": "9.00",
+    "expected_graded_units": "3.00",
+    "expected_gwa": "2.00"
+  },
+  {
+    "id": "gwa_nothing_graded",
+    "description": "Every subject dropped or pending INC -> no GWA",
+    "subjects": [
+      {
+        "id": "drp",
+        "units": "3.00",
+        "final_grade": null,
+        "is_dropped": true,
+        "is_inc_pending": false
+      },
+      {
+        "id": "inc",
+        "units": "3.00",
+        "final_grade": null,
+        "is_dropped": false,
+        "is_inc_pending": true
+      }
+    ],
+    "expected_total_units": "6.00",
+    "expected_graded_units": "0.00",
+    "expected_gwa": null
+  }
+]
