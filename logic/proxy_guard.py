@@ -4,6 +4,9 @@ The web proxy sends X-Copper-Finch-Web-Proxy-Key on every request; this API refu
 web-only routes without it. It stamps X-Copper-Finch-Api-Proxy-Key only on responses
 to requests that carried the web key, so only the proxy learns it and can confirm it
 is talking to the real back-end.
+
+Requests without the web key (the Android app) pass only with a valid Supabase Auth
+access token; they never receive the API key.
 """
 
 import hmac
@@ -12,8 +15,10 @@ from typing import Any
 
 from flask import Flask, current_app, g, request
 
+from logic.access import bearer_token, supabase_user
 from logic.codes import OP_CODES
 from logic.envelope import failure
+from logic.errors import ApiError
 
 WEB_KEY_HEADER = "X-Copper-Finch-Web-Proxy-Key"
 API_KEY_HEADER = "X-Copper-Finch-Api-Proxy-Key"
@@ -37,6 +42,11 @@ def register_proxy_guard(app: Flask) -> None:
             return None
         if g.from_web_proxy:
             return None
+        try:
+            if supabase_user(bearer_token()):
+                return None
+        except ApiError as error:  # expired token (401) or keys unreachable (503)
+            return failure(error.op_code, error.public_message, error.status_code)
         return _refused()
 
     @app.after_request

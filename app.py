@@ -26,6 +26,7 @@ def create_app(
         CORS_ALLOWED_ORIGINS=os.environ.get("CORS_ALLOWED_ORIGINS", ""),
         AUTH_STUB_TOKENS=os.environ.get("AUTH_STUB_TOKENS", ""),
         AUTH_ADMIN_UUIDS=os.environ.get("AUTH_ADMIN_UUIDS", ""),
+        SUPABASE_URL=os.environ.get("SUPABASE_URL", ""),
     )
     if test_config:
         app.config.update(test_config)
@@ -94,7 +95,7 @@ def create_app(
                 "authenticated": True,
                 "studentUuid": account.student_uuid,
                 "isAdmin": account.is_admin,
-                "stub": True,
+                "stub": account.stub,
             },
             "Session is valid.",
         )
