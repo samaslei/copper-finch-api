@@ -44,7 +44,7 @@ the same change as any route, payload, op code, or access rule.
 - `logic/registry.py` is the single table registry: returned columns, client-writable columns,
   parent tables, and read/write access per table. Generated routes (`features/records.py`,
   `features/sync.py`) read it, so adding a table there exposes it everywhere with the same rules.
-- One module per feature in `features/` (records, sync, grades, targets, terms, work_items,
+- One module per feature in `features/` (account, records, sync, grades, targets, terms, work_items,
   feedback), each a Flask blueprint registered in `features/__init__.py`. `app.py` keeps only
   configuration, CORS, error handlers, `/api/health`, and `/api/session`.
 - Access is checked on the server for every request (`logic/access.py`); owner, `created_by`,

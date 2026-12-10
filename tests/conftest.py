@@ -31,6 +31,7 @@ class MemoryStore:
         self.tables = {name: {} for name in TABLES}
         self.ids = itertools.count(1)
         self.writes = 0
+        self.users = {STUDENT, OTHER, ADMIN}  # real Supabase Auth users
 
     # helpers for tests
     def add(self, table: str, **row):
@@ -46,6 +47,17 @@ class MemoryStore:
 
     def ping(self):
         return None
+
+    def delete_user(self, student_uuid):
+        """Mimics deleting the auth user: the trigger and cascade remove every owned row."""
+        if student_uuid not in self.users:
+            return False
+        self.users.discard(student_uuid)
+        for name, spec in TABLES.items():
+            if spec.owner_column:
+                self.tables[name] = {k: r for k, r in self.tables[name].items()
+                                     if r.get(spec.owner_column) != student_uuid}
+        return True
 
     def _filter(self, spec, owner, eq, in_, live_only):
         rows = list(self.tables[spec.name].values())
