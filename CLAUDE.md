@@ -17,21 +17,22 @@ The local server listens on `http://127.0.0.1:5000`. Vercel deploys `app.py` thr
 
 | Variable | Purpose |
 | --- | --- |
-| `SUPABASE_URL` | Supabase project URL. |
+| `SUPABASE_URL` | Supabase project URL. Also the issuer of student access tokens: their signatures are checked against `SUPABASE_URL/auth/v1/.well-known/jwks.json` (ES256/RS256 only, no shared secret). |
 | `SUPABASE_KEY` | Server-only Supabase secret (`sb_secret_...`) or legacy `service_role` key. Publishable and anon keys are refused. Never expose it to clients or commit it. |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact HTTP(S) origins; wildcard origins are rejected. |
-| `COPPER_FINCH_WEB_PROXY_KEY` | Shared with the web app. Every route except `/api/health` requires it in `X-Copper-Finch-Web-Proxy-Key` (compared with `hmac.compare_digest`); otherwise a `403 FORBIDDEN` envelope. If unset, the guard is closed on Vercel (`VERCEL_ENV` set) and open locally. |
+| `COPPER_FINCH_WEB_PROXY_KEY` | Shared with the web app. Every route except `/api/health` requires it in `X-Copper-Finch-Web-Proxy-Key` (compared with `hmac.compare_digest`), unless the request carries a valid Supabase Auth access token (the Android app); otherwise a `403 FORBIDDEN` envelope, or `401` for an expired token. If unset, the guard is closed on Vercel (`VERCEL_ENV` set) and open locally. |
 | `COPPER_FINCH_API_PROXY_KEY` | Shared with the web app. Sent in `X-Copper-Finch-Api-Proxy-Key` on every response to a request that carried the correct web key (including errors), so the web proxy can verify the back-end. Never sent to direct callers or on 403 refusals, so it cannot be copied. |
 | `AUTH_ADMIN_UUIDS` | Comma-separated student UUIDs allowed to use admin-only routes (`/api/admin/sync/<table>`). |
-| `AUTH_STUB_TOKENS` | JSON object mapping temporary bearer-token strings to student UUIDs, e.g. `{"local-token":"00000000-0000-4000-8000-000000000001"}`. Use secrets in deployment settings, not source control. |
+| `AUTH_STUB_TOKENS` | Development only, and only through the web proxy. JSON object mapping temporary bearer-token strings to student UUIDs, e.g. `{"local-token":"00000000-0000-4000-8000-000000000001"}`. Use secrets in deployment settings, not source control. |
 
 Locally, variables load from `.env` (see `.env.example`) through python-dotenv. Every database
 call goes through `supabase_client.py`: `get_supabase(require_server_key=True)` returns one cached
 client per URL and key, and `run_read` / `run_write` send queries over HTTP/1.1 behind a shared
 gate of 6 concurrent requests. A dropped read is retried once; a write is never retried.
 `GET /api/health` runs one light query and returns a service-unavailable envelope when the
-Supabase variables are missing or the database cannot be reached. The token map is a
-development stub, not production authentication; replace it when sign-in is specified.
+Supabase variables are missing or the database cannot be reached. Students sign in with Supabase Auth
+(email one-time code); `logic/access.py` verifies the access token and uses its `sub` as the student UUID.
+The stub token map is for local development only.
 
 ## API and implementation rules
 
