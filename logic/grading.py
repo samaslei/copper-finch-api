@@ -84,21 +84,21 @@ def subject_standing(subject: dict, grade_row: dict | None, setup: Setup) -> dic
     elif status == "drp":
         reason = "dropped"
     elif status == "inc":
-        if grade_row.get("inc_resolved_grade") is not None:
-            grade = dec(grade_row["inc_resolved_grade"])
+        resolved = dec(grade_row.get("inc_resolved_grade"))
+        if resolved is not None:
+            # The completion grade is for the period that was incomplete, not the whole subject.
+            midterm = resolved if midterm is None else midterm
+            final = resolved if final is None else final
+            grade = midterm * midterm_weight + final * final_weight
             included, reason = True, "inc_resolved"
         else:
             reason = "inc_pending"
-    elif status == "completed":
-        if midterm is None or final is None:
-            reason = "missing_grades"
-        else:
-            grade = midterm * midterm_weight + final * final_weight
-            included, reason = True, "completed"
+    elif midterm is not None and final is not None:
+        # Calculable once both grades exist, whether or not the status was set to completed.
+        grade = midterm * midterm_weight + final * final_weight
+        included, reason = True, "completed"
     else:
-        reason = "in_progress"
-        if midterm is not None and final is not None:
-            grade = midterm * midterm_weight + final * final_weight
+        reason = "missing_grades" if status == "completed" else "in_progress"
 
     rounded = round2(grade) if grade is not None else None
     return {

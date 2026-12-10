@@ -52,6 +52,29 @@ def test_term_summary_worked_example(client, store, term):
     assert data["estimate"] is True
 
 
+def test_resolved_inc_fills_only_the_missing_period(client, store, term):
+    # Final was INC, resolved to 2.25: 2.00*0.4 + 2.25*0.6 = 2.15, not 2.25.
+    subject(store, term, "A", 3, grade_status="inc", midterm_grade="2.00",
+            inc_resolved_grade="2.25", inc_resolved_at=stamp(1))
+    # Midterm was INC: 1.50*0.4 + 1.00*0.6 = 1.20.
+    subject(store, term, "B", 3, grade_status="inc", final_grade="1.00",
+            inc_resolved_grade="1.50", inc_resolved_at=stamp(1))
+    data = body(client.get(f"/api/terms/{term['term_uuid']}/summary", headers=auth()))["data"]
+    by_name = {s["name"]: s for s in data["subjects"]}
+    assert by_name["A"]["grade"] == "2.15" and by_name["A"]["reason"] == "inc_resolved"
+    assert by_name["B"]["grade"] == "1.20"
+
+
+def test_in_progress_with_both_grades_counts(client, store, term):
+    subject(store, term, "A", 3, grade_status="in_progress", midterm_grade="2.00", final_grade="1.50")
+    subject(store, term, "B", 3, grade_status="in_progress", midterm_grade="2.00")
+    data = body(client.get(f"/api/terms/{term['term_uuid']}/summary", headers=auth()))["data"]
+    by_name = {s["name"]: s for s in data["subjects"]}
+    assert by_name["A"]["includedInGwa"] is True and by_name["A"]["reason"] == "completed"
+    assert by_name["B"]["includedInGwa"] is False and by_name["B"]["reason"] == "in_progress"
+    assert data["gwa"] == "1.70"
+
+
 def test_gwa_rounds_half_up(client, store, term):
     subject(store, term, "A", 1, grade_status="inc", inc_resolved_grade="1.25", inc_resolved_at=stamp(1))
     subject(store, term, "B", 1, grade_status="inc", inc_resolved_grade="1.00", inc_resolved_at=stamp(1))
