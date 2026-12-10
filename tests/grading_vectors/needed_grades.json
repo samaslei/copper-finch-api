@@ -1,0 +1,57 @@
+[
+  {
+    "id": "target_225",
+    "description": "Midterm 2.50, target 2.25 -> exact 2.08; worst supported grade that meets it is 2.00",
+    "midterm": "2.50",
+    "target": "2.25",
+    "midterm_weight": "40.00",
+    "final_weight": "60.00",
+    "passing_grade": "3.00",
+    "expected_required_grade": "2.00",
+    "expected_status": "reachable"
+  },
+  {
+    "id": "target_250",
+    "description": "Midterm 2.75, target 2.50 -> exact 2.33; required 2.25",
+    "midterm": "2.75",
+    "target": "2.50",
+    "midterm_weight": "40.00",
+    "final_weight": "60.00",
+    "passing_grade": "3.00",
+    "expected_required_grade": "2.25",
+    "expected_status": "reachable"
+  },
+  {
+    "id": "target_175",
+    "description": "Midterm 2.00, target 1.75 -> exact 1.58; required 1.50",
+    "midterm": "2.00",
+    "target": "1.75",
+    "midterm_weight": "40.00",
+    "final_weight": "60.00",
+    "passing_grade": "3.00",
+    "expected_required_grade": "1.50",
+    "expected_status": "reachable"
+  },
+  {
+    "id": "target_pass_any",
+    "description": "Midterm 2.50, target 3.00 (passing) -> any passing grade reaches it",
+    "midterm": "2.50",
+    "target": "3.00",
+    "midterm_weight": "40.00",
+    "final_weight": "60.00",
+    "passing_grade": "3.00",
+    "expected_required_grade": "3.00",
+    "expected_status": "any_passing_grade"
+  },
+  {
+    "id": "target_not_reachable",
+    "description": "Midterm 3.00, target 1.50 -> even 1.00 gives 1.80",
+    "midterm": "3.00",
+    "target": "1.50",
+    "midterm_weight": "40.00",
+    "final_weight": "60.00",
+    "passing_grade": "3.00",
+    "expected_required_grade": null,
+    "expected_status": "not_reachable"
+  }
+]
