@@ -5,6 +5,8 @@ Pull:  rows the account may see, changed since a cursor, oldest change first. Ar
 Push:  at most 100 rows. Rows are matched by uuid only. A row is written only when its
        updated_at is newer than the stored copy (a delete also wins a tie); otherwise the
        stored row is returned. A row whose parent has not arrived is skipped and reported.
+       A row that breaks its table's rule (registry `check`), judged on the row as it
+       would be stored, is reported invalid and not written.
        Owner and creator are stamped from the session, never taken from the client.
 """
 
@@ -109,17 +111,23 @@ def push(store: Any, spec: TableSpec, account: Account, rows: Any) -> dict[str, 
                 key, "orphan", message="Parent record has not arrived yet.", missing=missing
             )
             continue
+        if stored is not None and not _incoming_wins(row, stored):
+            results[index] = _result(key, "unchanged", row=public_row(spec, stored))
+            continue
+        effective = row if stored is None else {**public_row(spec, stored), **row}
+        if spec.check is not None:
+            try:
+                spec.check(effective)
+            except ApiError as error:
+                results[index] = _result(key, "invalid", message=error.public_message)
+                continue
         if stored is None:
             if spec.owner_column:
                 row[spec.owner_column] = account.student_uuid
                 row["created_by"] = account.student_uuid
             inserts.append((index, row))
-        elif _incoming_wins(row, stored):
-            merged = public_row(spec, stored)
-            merged.update(row)
-            replaces.append((index, merged))
         else:
-            results[index] = _result(key, "unchanged", row=public_row(spec, stored))
+            replaces.append((index, effective))
 
     written = {
         r[spec.key]: r
