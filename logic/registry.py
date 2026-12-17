@@ -15,6 +15,9 @@ Access levels:
 """
 
 from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from logic.table_rules import check_class_time, check_work_item
 
 # Columns the server owns. They are never accepted from a client.
 SERVER_COLUMNS = frozenset({"id", "created_by", "student_uuid"})
@@ -39,6 +42,8 @@ class TableSpec:
     parents: tuple[Parent, ...] = ()
     has_archives: bool = True
     server_only_columns: frozenset[str] = field(default_factory=frozenset)
+    # Row rule checked on the row as it would be stored; raises a validation error.
+    check: Callable[[dict[str, Any]], None] | None = None
 
     @property
     def owner_scoped(self) -> bool:
@@ -139,9 +144,20 @@ TABLES: dict[str, TableSpec] = {
             "work_uuid",
             (
                 "subject_uuid", "item_type", "title", "description", "due_date",
-                "due_at", "status", "completed_at",
+                "due_at", "status", "completed_at", "end_date", "length_minutes",
             ),
             parents=(Parent("subject_uuid", "subjects", nullable=True),),
+            check=check_work_item,
+        ),
+        TableSpec(
+            "class_times",
+            "class_uuid",
+            (
+                "subject_uuid", "days", "start_minute", "length_minutes", "room",
+                "remind_minutes",
+            ),
+            parents=(Parent("subject_uuid", "subjects"),),
+            check=check_class_time,
         ),
         TableSpec(
             "focus_sessions",

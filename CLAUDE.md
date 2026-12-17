@@ -52,6 +52,8 @@ the same change as any route, payload, op code, or access rule.
 - Sync (`logic/sync.py`): scoped pull with a `since`/`after` keyset cursor (archived rows
   included), push of 1–100 rows with last-write-wins on `updated_at` (a delete wins a tie, an
   older write returns the stored row), orphans skipped and reported, repeats idempotent.
+  A table's row rule (`check` in the registry, `logic/table_rules.py`) runs on the row as it
+  would be stored; a row that breaks it is reported `invalid` instead of failing the batch.
 - Grade math (`logic/grading.py`) uses `Decimal` and rounds half-up to two decimals.
 - Keep each request bounded (one page, one batch, at most `MAX_CALCULATION_ROWS` rows read for a
   calculation) to stay within Vercel Hobby's 10-second function limit.
